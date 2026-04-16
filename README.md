@@ -4,6 +4,27 @@ Switch between multiple Claude Code accounts on macOS.
 
 Claude Code stores its OAuth credential in the macOS Keychain and caches account info in `~/.claude.json`. This tool swaps both at once, so you can switch between accounts without `claude logout` / `claude login`.
 
+## Why not `CLAUDE_CONFIG_DIR`?
+
+Claude Code officially supports `CLAUDE_CONFIG_DIR` to run multiple accounts side-by-side:
+
+```bash
+alias claude-work='CLAUDE_CONFIG_DIR=~/.claude-work claude'
+alias claude-personal='CLAUDE_CONFIG_DIR=~/.claude-personal claude'
+```
+
+However, this **completely isolates** each account — sessions, history, settings, plugins, and memory are all separated. There is no way to share them.
+
+This tool takes a different approach: it swaps only the credential and account cache while keeping a **single `~/.claude/` directory**. This means all accounts share the same sessions, settings, plugins, and memory.
+
+|  | Claude Account Swapper | `CLAUDE_CONFIG_DIR` |
+|---|---|---|
+| Sessions / history | Shared | Isolated |
+| Settings | Shared | Isolated |
+| Plugins | Shared | Isolated |
+| Memory | Shared | Isolated |
+| Credential | Swapped | Isolated |
+
 ## Requirements
 
 - macOS (uses `security` CLI for Keychain access)
