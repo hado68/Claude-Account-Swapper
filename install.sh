@@ -1,15 +1,28 @@
 #!/bin/bash
 #
-# Install claude-cred-register and claude-cred-switch to ~/.local/bin
+# Install claude-cred-{register,switch,remove} to ~/.local/bin.
 #
 set -e
 
 INSTALL_DIR="$HOME/.local/bin"
 SCRIPT_DIR="$(cd "$(dirname "$0")/bin" && pwd)"
 
+case "$(uname -s)" in
+    Darwin|Linux) ;;
+    *)
+        echo "Error: unsupported platform ($(uname -s)). Only macOS and Linux are supported." >&2
+        exit 1
+        ;;
+esac
+
 mkdir -p "$INSTALL_DIR"
 
-for script in claude-cred-register claude-cred-switch; do
+# Shared library (sourced by the command scripts).
+cp "$SCRIPT_DIR/_claude-cred-lib.sh" "$INSTALL_DIR/_claude-cred-lib.sh"
+chmod 644 "$INSTALL_DIR/_claude-cred-lib.sh"
+echo "Installed: $INSTALL_DIR/_claude-cred-lib.sh"
+
+for script in claude-cred-register claude-cred-switch claude-cred-remove; do
     cp "$SCRIPT_DIR/$script" "$INSTALL_DIR/$script"
     chmod +x "$INSTALL_DIR/$script"
     echo "Installed: $INSTALL_DIR/$script"
@@ -30,3 +43,4 @@ echo ""
 echo "Done. Usage:"
 echo "  claude-cred-register <name>   # save current credential"
 echo "  claude-cred-switch [name]     # swap credential"
+echo "  claude-cred-remove [name]     # delete a saved profile"

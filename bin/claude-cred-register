@@ -3,14 +3,15 @@
 # claude-cred-register <profile-name>
 #
 # Save the current Claude Code credential as a named profile.
-# Stores: Keychain token + oauthAccount cache from ~/.claude.json
+# Stores: credential (macOS Keychain or Linux ~/.claude/.credentials.json)
+# plus the oauthAccount cache from ~/.claude.json.
 #
 set -e
 
-PROFILE_DIR="$HOME/.claude-profiles"
-KEYCHAIN_SERVICE="Claude Code-credentials"
-CLAUDE_JSON="$HOME/.claude.json"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+. "$SCRIPT_DIR/_claude-cred-lib.sh"
 
+require_supported_platform
 mkdir -p "$PROFILE_DIR" && chmod 700 "$PROFILE_DIR"
 
 # --- Usage ---
@@ -43,10 +44,10 @@ if [ -f "$PROFILE_FILE" ]; then
     case "$yn" in [yY]|[yY][eE][sS]) ;; *) echo "Aborted."; exit 0 ;; esac
 fi
 
-# --- Read credential from Keychain ---
-CREDS=$(security find-generic-password -s "$KEYCHAIN_SERVICE" -w 2>/dev/null) || CREDS=""
+# --- Read credential from platform store ---
+CREDS=$(read_credential)
 if [ -z "$CREDS" ] || [ "$CREDS" = "null" ]; then
-    echo "Error: no credential in Keychain. Run 'claude login' first."
+    echo "Error: no credential found. Run 'claude login' first."
     exit 1
 fi
 
@@ -90,7 +91,7 @@ chmod 600 "$PROFILE_FILE"
 EMAIL=$(cat /tmp/.claude-cred-email 2>/dev/null); rm -f /tmp/.claude-cred-email
 
 # --- Mark active ---
-printf '%s' "$NAME" > "$PROFILE_DIR/.active"
+printf '%s' "$NAME" > "$ACTIVE_FILE"
 
 echo "Registered: $NAME"
 [ -n "$EMAIL" ] && echo "  email: $EMAIL"

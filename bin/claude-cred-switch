@@ -3,56 +3,18 @@
 # claude-cred-switch [profile-name | number | list]
 #
 # Swap the active Claude Code credential.
-# Before switching, saves the latest Keychain token back to the
-# current profile so refresh-rotated tokens stay fresh.
+# Before switching, saves the latest live credential back to the current
+# profile so refresh-rotated tokens stay fresh.
 #
 set -e
 
-PROFILE_DIR="$HOME/.claude-profiles"
-KEYCHAIN_SERVICE="Claude Code-credentials"
-CLAUDE_JSON="$HOME/.claude.json"
-ACTIVE_FILE="$PROFILE_DIR/.active"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+. "$SCRIPT_DIR/_claude-cred-lib.sh"
 
-# --- Helpers ---
-
-active_profile() {
-    [ -f "$ACTIVE_FILE" ] && cat "$ACTIVE_FILE" 2>/dev/null || printf ''
-}
-
-profile_email() {
-    python3 -c "
-import json, sys
-try:    print(json.load(open(sys.argv[1])).get('email',''))
-except: print('')
-" "$1" 2>/dev/null || printf ''
-}
-
-list_profiles() {
-    local idx=0 active
-    active=$(active_profile)
-    for f in "$PROFILE_DIR"/*.json; do
-        [ -f "$f" ] || continue
-        idx=$((idx + 1))
-        local base=$(basename "$f" .json)
-        local email=$(profile_email "$f")
-        local mark=" "
-        [ "$base" = "$active" ] && mark="*"
-        printf "  %s %d) %-20s %s\n" "$mark" "$idx" "$base" "$email"
-    done
-}
-
-name_by_index() {
-    local want="$1" idx=0
-    for f in "$PROFILE_DIR"/*.json; do
-        [ -f "$f" ] || continue
-        idx=$((idx + 1))
-        [ "$idx" = "$want" ] && { basename "$f" .json; return 0; }
-    done
-    return 1
-}
+require_supported_platform
 
 # --- Guard ---
-if [ ! -d "$PROFILE_DIR" ] || ! ls "$PROFILE_DIR"/*.json >/dev/null 2>&1; then
+if ! has_profiles; then
     echo "No profiles. Register with: claude-cred-register <name>"
     exit 1
 fi
@@ -82,8 +44,8 @@ PROFILE_FILE="$PROFILE_DIR/$NAME.json"
 # already active?
 [ "$NAME" = "$(active_profile)" ] && { echo "Already active: $NAME"; exit 0; }
 
-# --- Save-back current token to active profile ---
-cur=$(security find-generic-password -s "$KEYCHAIN_SERVICE" -w 2>/dev/null || printf '')
+# --- Save-back current credential to active profile ---
+cur=$(read_credential)
 prev=$(active_profile)
 if [ -n "$cur" ] && [ -n "$prev" ] && [ -f "$PROFILE_DIR/$prev.json" ]; then
     python3 -c "
@@ -97,19 +59,13 @@ with open(path, 'w') as f:
 " "$PROFILE_DIR/$prev.json" "$cur" 2>/dev/null && echo "Saved token back: $prev"
 fi
 
-# --- Load target credential into Keychain ---
-# NOTE: -w value is briefly visible in ps output (~ms window).
-# macOS security CLI has no stdin alternative; acceptable on single-user Mac.
+# --- Load target credential into platform store ---
 CRED=$(python3 -c "
 import json, sys
 print(json.dumps(json.load(open(sys.argv[1]))['credential']))
 " "$PROFILE_FILE" 2>/dev/null)
 
-security add-generic-password \
-    -U \
-    -s "$KEYCHAIN_SERVICE" \
-    -a "$USER" \
-    -w "$CRED"
+write_credential "$CRED"
 
 # --- Replace oauthAccount cache in ~/.claude.json ---
 if [ -f "$CLAUDE_JSON" ]; then

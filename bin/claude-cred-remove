@@ -1,0 +1,71 @@
+#!/bin/bash
+#
+# claude-cred-remove [-y | --yes] [profile-name | number | list]
+#
+# Delete a registered profile. Does not touch the live credential store —
+# if the deleted profile was active, run `claude logout` or switch to
+# another profile to change the current login.
+#
+set -e
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+. "$SCRIPT_DIR/_claude-cred-lib.sh"
+
+require_supported_platform
+
+# --- Parse flags ---
+YES=""
+if [ "$1" = "-y" ] || [ "$1" = "--yes" ]; then
+    YES=1
+    shift
+fi
+
+# --- Guard ---
+if ! has_profiles; then
+    echo "No profiles to remove."
+    exit 0
+fi
+
+# --- Select profile ---
+NAME="$1"
+case "$NAME" in
+    list|ls|"")
+        echo "Profiles (* = active):"
+        list_profiles
+        [ -n "$NAME" ] && exit 0
+        echo ""
+        printf "Select to remove (name or number): "
+        read -r NAME
+        [ -z "$NAME" ] && { echo "Cancelled."; exit 0; }
+        ;;
+esac
+
+# resolve number → name
+echo "$NAME" | grep -qE '^[0-9]+$' && {
+    NAME=$(name_by_index "$NAME") || { echo "Error: invalid index"; exit 1; }
+}
+
+PROFILE_FILE="$PROFILE_DIR/$NAME.json"
+[ -f "$PROFILE_FILE" ] || { echo "Error: profile not found: $NAME"; list_profiles; exit 1; }
+
+# --- Confirm ---
+if [ -z "$YES" ]; then
+    email=$(profile_email "$PROFILE_FILE")
+    printf "Remove profile '%s'" "$NAME"
+    [ -n "$email" ] && printf " (%s)" "$email"
+    printf "? [y/N] "
+    read -r yn
+    case "$yn" in [yY]|[yY][eE][sS]) ;; *) echo "Aborted."; exit 0 ;; esac
+fi
+
+# --- Delete ---
+was_active=""
+[ "$NAME" = "$(active_profile)" ] && was_active=1
+rm -f "$PROFILE_FILE"
+[ -n "$was_active" ] && rm -f "$ACTIVE_FILE"
+
+echo "Removed: $NAME"
+if [ -n "$was_active" ]; then
+    echo "  Note: this was the active profile. The live credential is still in place."
+    echo "  To sign out, run 'claude logout'. To switch, run 'claude-cred-switch'."
+fi
