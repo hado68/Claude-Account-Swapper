@@ -1,5 +1,5 @@
 #!/bin/bash
-# Shared helpers for claude-cred-* scripts. Source this file; do not run it.
+# Shared helpers for the `ccs` command. Source this file; do not run it.
 #
 # Provides:
 #   Constants   — PROFILE_DIR, ACTIVE_FILE, CLAUDE_JSON, PLATFORM,

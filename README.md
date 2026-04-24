@@ -1,6 +1,6 @@
 # Claude Account Swapper
 
-Switch between multiple Claude Code accounts on macOS and Linux.
+Switch between multiple Claude Code accounts on macOS and Linux. One command: `ccs`.
 
 Claude Code stores its OAuth credential in the macOS Keychain (on Mac) or `~/.claude/.credentials.json` (on Linux), and caches account info in `~/.claude.json`. This tool swaps both at once, so you can switch between accounts without `claude logout` / `claude login`.
 
@@ -39,9 +39,17 @@ cd Claude-Account-Swapper
 ./install.sh
 ```
 
-This copies `claude-cred-register`, `claude-cred-switch`, `claude-cred-remove`, and the shared `_claude-cred-lib.sh` helper to `~/.local/bin/`.
+Installs `ccs` and the shared `_ccs-lib.sh` helper into `~/.local/bin/`. If you installed an earlier version (the three `claude-cred-*` scripts), `install.sh` cleans those up automatically.
 
 ## Usage
+
+```
+ccs reg <name>        Save current credential as a named profile
+ccs swp [name|num]    Switch to a profile (interactive if omitted)
+ccs rm  [-y] <n|num>  Delete a saved profile
+ccs ls                List saved profiles
+ccs help              Show usage
+```
 
 ### 1. Register profiles
 
@@ -51,22 +59,24 @@ Login to each account and save it as a named profile:
 # Account A
 claude login
 claude auth status              # verify email
-claude-cred-register work
+ccs reg work
 
 # Account B
 claude logout
 claude login                    # login as different account
 claude auth status              # verify email
-claude-cred-register personal
+ccs reg personal
 ```
+
+Profile names may use `[a-zA-Z0-9_-]` and must not collide with a subcommand name (`reg`, `swp`, `rm`, `ls`, `help`).
 
 ### 2. Switch between profiles
 
 ```bash
-claude-cred-switch personal     # switch by name
-claude-cred-switch 2            # switch by number
-claude-cred-switch              # interactive picker
-claude-cred-switch ls           # list profiles
+ccs swp personal     # switch by name
+ccs swp 2            # switch by number
+ccs swp              # interactive picker
+ccs ls               # list profiles
 ```
 
 After switching, restart any running Claude Code sessions.
@@ -74,10 +84,10 @@ After switching, restart any running Claude Code sessions.
 ### 3. Remove a profile
 
 ```bash
-claude-cred-remove personal     # remove by name (prompts for confirmation)
-claude-cred-remove 2            # remove by number
-claude-cred-remove -y work      # skip confirmation
-claude-cred-remove              # interactive picker
+ccs rm personal     # remove by name (prompts for confirmation)
+ccs rm 2            # remove by number
+ccs rm -y work      # skip confirmation
+ccs rm              # interactive picker
 ```
 
 Removing a profile only deletes the saved profile file. The live credential in your Keychain / `~/.claude/.credentials.json` is untouched — run `claude logout` if you also want to sign out.
@@ -105,7 +115,7 @@ On Linux, if `CLAUDE_CONFIG_DIR` is set, the credential file is read/written und
 ## Security
 
 - Profile directory: `0700`, profile files: `0600` (owner-only access)
-- Profile names validated against `[a-zA-Z0-9_-]` (prevents path traversal)
+- Profile names validated against `[a-zA-Z0-9_-]` (prevents path traversal) and rejected if they collide with subcommand names
 - **macOS:** credential is read from the Keychain via stdout capture, not argv. Keychain write uses `security add-generic-password -U` to preserve existing ACL.
   - **Known limitation:** `security -w VALUE` briefly exposes the credential in `ps` output (~ms window). The macOS `security` CLI has no stdin alternative. Negligible risk on single-user Mac.
 - **Linux:** credential file is written atomically (mktemp + rename) at mode `0600` — same protection model Claude Code itself uses.
@@ -113,9 +123,6 @@ On Linux, if `CLAUDE_CONFIG_DIR` is set, the credential file is read/written und
 ## Uninstall
 
 ```bash
-rm ~/.local/bin/claude-cred-register \
-   ~/.local/bin/claude-cred-switch \
-   ~/.local/bin/claude-cred-remove \
-   ~/.local/bin/_claude-cred-lib.sh
+rm ~/.local/bin/ccs ~/.local/bin/_ccs-lib.sh
 rm -rf ~/.claude-profiles  # removes all saved profiles
 ```
